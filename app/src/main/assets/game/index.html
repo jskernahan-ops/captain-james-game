@@ -20,7 +20,7 @@
    Level 1 — Kernahan Cove Beach
    ========================================================= */
 const W=960,H=540,T=45,ROWS=12,GRAV=0.6,MAXFALL=12;
-const cv=document.getElementById('c'),ctx=cv.getContext('2d');
+const cv=document.getElementById('c');let ctx=cv.getContext('2d');const MAINCTX=ctx;   // ctx is swapped briefly while painting cached layers
 function fit(){const s=Math.min(innerWidth/W,innerHeight/H);cv.style.width=(W*s)+'px';cv.style.height=(H*s)+'px';}
 addEventListener('resize',fit);fit();
 
@@ -873,7 +873,7 @@ function roverHasDinghy(){return SAVE.unlocked>3;}
 const CHEAT_SEQ=['up','up','down','down','left','right','left','right'],CHEAT_HIST=[];let cheatPos=0;
 function nearLevelStart(){if(L.mode==='boat')return P.bx<(L.start?L.start.x:0)+30*T;return P.x<L.start.x+(L.theme==='space'?30:14)*T;}
 function checkCheat(){
-  if(!L||!P||L.superStar||DLG||P.state==='dead'||P.state==='win'||!nearLevelStart()){CHEAT_HIST.length=0;return;}
+  if(!L||!P||L.superStar||DLG||P.state==='dead'||P.state==='win'){CHEAT_HIST.length=0;return;}   // the code works any time during a level
   // remember the last 8 arrow presses, so extra presses before the code (UP UP UP DOWN...) still count
   for(const k of ['up','down','left','right'])if(pressed(k)){
     CHEAT_HIST.push(k);if(CHEAT_HIST.length>CHEAT_SEQ.length)CHEAT_HIST.shift();
@@ -1093,7 +1093,7 @@ function updatePlayer(){
   if(!tagging&&pressed('jump'))P.jbuf=8;else if(P.jbuf>0)P.jbuf--;
   if(P.onGround){P.coyote=7;P.noCut=false;}else if(P.coyote>0)P.coyote--;
   if(P.rollCD>0)P.rollCD--;if(P.ropeCD>0)P.ropeCD--;
-  if(!tagging&&pressed('roll')&&P.roll===0&&P.rollCD===0&&P.onGround&&P.ride!=='mama'){P.roll=P.ride?40:26;if(dir)P.face=dir;P.vx=P.face*(spd+4.2);SFX.roll();}
+  if(!tagging&&pressed('roll')&&P.roll===0&&P.rollCD===0&&P.onGround){P.roll=P.ride?40:26;   /* on Papa it's his CHARGE, with Mama it's a stroller DASH */if(dir)P.face=dir;P.vx=P.face*(spd+4.2);SFX.roll();}
   if(P.roll>0){P.roll--;if(P.roll===0)P.rollCD=10;P.vx=P.face*Math.max(Math.abs(P.vx)*0.993,spd);}
   else{
     const target=dir*spd,acc=P.onGround?0.55:0.35;
@@ -1758,7 +1758,7 @@ function smashAhead(){
   const c=P.face>0?Math.floor((P.x+P.w+3)/T):Math.floor((P.x-3)/T),r0=Math.floor(P.y/T),r1=Math.floor((P.y+P.h-1)/T);let hit=false;
   for(let r=r0;r<=r1;r++)if(tileAt(c,r)===5)hit=true;
   // the whole cracked wall comes down at once
-  if(hit)for(let r=0;r<ROWS;r++)if(tileAt(c,r)===5){L.grid[r][c]=0;burst(c*T+T/2,r*T+T/2,14,'#a0a4ae',5,0.3,5);}
+  if(hit){L.tileVer=(L.tileVer||0)+1;}if(hit)for(let r=0;r<ROWS;r++)if(tileAt(c,r)===5){L.grid[r][c]=0;burst(c*T+T/2,r*T+T/2,14,'#a0a4ae',5,0.3,5);}
   if(hit){SFX.boom();POP={text:'SMASH!',t:0};}
   return hit;
 }
@@ -2109,11 +2109,11 @@ function buildLevel7(){
   L.intro=[['tim',"Grrr-eetings, lads! Tiger Tim's ship taxi has dropped ye at Mount Kaboom!"],
     ['tim','Mind the hot lava and the leaping fireballs. Wait for a fireball to drop back down, then jump!'],
     ['tim','Mama Pearl came ahead with her trusty umbrella. Find her crate and ride along with her!'],
-    ['tim',"Hold B in the air and she'll float with her umbrella. The steam vents will carry ye up high! Off ye go!"]];
+    ['tim',"Hold B in the air and she'll float with her umbrella, and press Y to DASH with the stroller! The steam vents will carry ye up high! Off ye go!"]];
   h.sign(11,'Fireballs jump out of the lava. Wait, then jump!');h.row(8,12,9);
   fire(16,0);h.arc(14,18,8,2);
   h.ground(18,34,2);h.enemy('crab',22);bat(27,6,70);h.row(19,26,9);
-  h.sign(29,"Break Mama Pearl's crate! Hold B in the air to float!");mama(31);
+  h.sign(29,"Break Mama Pearl's crate! Hold B in the air to float, press Y to DASH!");mama(31);
   // first lava lake: stepping stones, or float on the steam vents
   stone(37,2,9);stone(41,2,9);vent(35.5,200);vent(43.5,200);   // no fireball here: it's right after Mama's crate
   h.letter('A',39.5,4);h.arc(35,44,6,2.5);
@@ -2317,7 +2317,9 @@ function drawStroller(sx,by,face,t,moving,open,kids){
 }
 function drawMamaStroller(cx,by,face,run,air,st,other){
   const[gx]=strollerGrip(),mx=cx-face*38,sx=mx+face*(gx+30),t=run?P.anim:frame;
-  PUSHING=true;drawAdult('mom',mx,by,face,t,false,1,run||air);PUSHING=false;
+  if(P.roll>0){ctx.strokeStyle='rgba(255,255,255,.7)';ctx.lineWidth=3;for(let i=0;i<4;i++){const y=by-14-i*20;ctx.beginPath();ctx.moveTo(mx-face*22,y);ctx.lineTo(mx-face*(62+i*10),y);ctx.stroke();}  // DASH speed lines
+    if(frame%3===0)parts.push({x:mx-face*10,y:by-4,vx:-face*(1+Math.random()),vy:-0.6,life:22,col:'rgba(200,190,180,.7)',g:0,size:5});}
+  PUSHING=true;drawAdult('mom',mx,by,face,t,false,1,run||air||P.roll>0);PUSHING=false;
   drawStroller(sx,by,face,t,run,P.parasol,bob=>{
     if(P.partner)drawKid(other,sx-face*8,by-30-bob,face,air?'jump':'idle',frame+8,1,st);
     drawKid(P.who,sx+face*8,by-26-bob,face,air?'jump':'idle',frame,1,st);
@@ -2711,7 +2713,7 @@ ENDLINES[9]=g=>[['james',"Ye did it, Noah and Benny! Barnacle Bart is beaten!"],
 /* ---------- fort update (called every frame from updateEnemies) ---------- */
 function resetFort(){
   const A=L.arena;if(!A)return;
-  if(!A.beaten){A.lock=false;for(let r=0;r<10;r++)L.grid[r][A.gl]=0;delete L.gateCols[A.gl];
+  if(!A.beaten){A.lock=false;L.tileVer=(L.tileVer||0)+1;for(let r=0;r<10;r++)L.grid[r][A.gl]=0;delete L.gateCols[A.gl];
     const b=L.boss;b.x=146*T;b.y=10*T;b.vx=0;b.vy=0;b.st='wait';b.t=0;b.throws=0;b.flash=0;b.say=null;}
   for(const c of L.cannons){c.recoil=0;}
 }
@@ -2724,7 +2726,7 @@ function updateFort(){
   const A=L.arena;if(!A)return;const b=L.boss;
   if(P.state==='win'&&frame%22===0){const cols=['#ff5a5a','#ffd23f','#5ad1ff','#7dff7a','#ff8af0'];burst(cam.x+120+Math.random()*(W-240),60+Math.random()*160,26,cols[(frame/22|0)%5],4,0.05,4);SFX.pop&&SFX.pop();}
   // close the gate behind the boys
-  if(!A.beaten&&!A.lock&&P.x>(A.gl+1.5)*T&&P.state==='play'){A.lock=true;for(let r=0;r<10;r++)L.grid[r][A.gl]=1;L.gateCols[A.gl]=true;SFX.thunk();
+  if(!A.beaten&&!A.lock&&P.x>(A.gl+1.5)*T&&P.state==='play'){A.lock=true;L.tileVer=(L.tileVer||0)+1;for(let r=0;r<10;r++)L.grid[r][A.gl]=1;L.gateCols[A.gl]=true;SFX.thunk();
     if(!A.introDone){A.introDone=true;b.st='intro';startDialog([['bart',"Arrr! So ye be the Kernahan boys! I be Captain Barnacle Bart!"],
       ['bart',"Ye'll never get yer treasure back. Not while I'm the captain here! Har har har!"],
       [P.who,P.who==='noah'?"Oh yes we will! Come on, Benny!":"Yes we will! Come on, Noah!"]],()=>{b.st='walk';b.t=0;});}
@@ -2753,7 +2755,7 @@ function updateBoss(b,A){
   else if(b.st==='beaten'){if(b.t>90){b.y-=9;b.x+=6;b.spin=(b.spin||0)+0.3;}
     if(b.t===150){SFX.splash();}
     if(b.t>150){b.st='gone';A.beaten=true;A.lock=false;
-      for(const gc of [A.gl,A.gr])for(let r=0;r<10;r++)L.grid[r][gc]=0;L.gateCols={};
+      L.tileVer=(L.tileVer||0)+1;for(const gc of [A.gl,A.gr])for(let r=0;r<10;r++)L.grid[r][gc]=0;L.gateCols={};
       for(const [x,w] of L.familyAt)L.npcs.push({who:w,x:x*T,face:-1});
       L.enemies.forEach(e=>{if(e.type==='cball')e.alive=false;});POP={text:'THE TREASURE!',t:0};SFX.cheer();}
     return;}
@@ -2872,18 +2874,30 @@ function drawFortDecor(){
     ctx.fillStyle='#ffd23f';for(let i=0;i<5;i++){ell(x-18*s+i*9*s,y-6*s-(i%2)*6*s,5*s,3*s);ctx.fill();}});}
   if(L.skyeAt)drawSkyeSitting(L.skyeAt,groundTop(Math.floor(L.skyeAt/T)));
 }
+/* the sunset backdrop is painted once into cached layers (performance on the Fire TV);
+   only the sea shimmer and the waving flags are drawn live each frame */
+let FORT_BG=null;
+function fortBGLayers(){
+  const mk=(w,h,paint)=>{const c=document.createElement('canvas');c.width=w;c.height=h;const save=ctx;ctx=c.getContext('2d');paint();ctx=save;return c;};
+  return {
+    sky:mk(W,H,()=>{const sky=ctx.createLinearGradient(0,0,0,H);sky.addColorStop(0,'#3a2a6a');sky.addColorStop(0.5,'#c0587a');sky.addColorStop(0.85,'#f6a65a');ctx.fillStyle=sky;ctx.fillRect(0,0,W,H);
+      ctx.fillStyle='rgba(255,220,150,.4)';circ(200,330,90);ctx.fill();ctx.fillStyle='#ffc26b';circ(200,330,52);ctx.fill();ctx.fillStyle='#5a4a7a';ctx.fillRect(0,360,W,H-360);}),
+    fort:mk(1400,372,()=>{ctx.fillStyle='#3e3050';ctx.fillRect(200,250,700,120);for(let i=0;i<14;i++)ctx.fillRect(200+i*50,236,26,16);
+      [[240,150],[520,110],[840,160]].forEach(([tx,th])=>{ctx.fillStyle='#3e3050';ctx.fillRect(tx-30,370-th-120,60,th+120);for(let i=0;i<3;i++)ctx.fillRect(tx-30+i*22,370-th-136,14,16);
+        ctx.fillStyle='#2a2a2a';ctx.fillRect(tx-1,370-th-170,3,36);});
+      ctx.fillStyle='#ffcf6b';for(let i=0;i<8;i++)ctx.fillRect(250+i*80,300,10,14);}),
+    wall:mk(W+120,160,()=>{ctx.fillStyle='#4c3f55';for(let x=0;x<W+120;x+=120){ctx.fillRect(x,18,120,142);ctx.fillRect(x+10,0,36,20);ctx.fillRect(x+70,0,36,20);}})
+  };
+}
 function drawFortBG(cx){
-  const sky=ctx.createLinearGradient(0,0,0,H);sky.addColorStop(0,'#3a2a6a');sky.addColorStop(0.5,'#c0587a');sky.addColorStop(0.85,'#f6a65a');ctx.fillStyle=sky;ctx.fillRect(0,0,W,H);
-  ctx.fillStyle='rgba(255,220,150,.4)';circ(200,330,90);ctx.fill();ctx.fillStyle='#ffc26b';circ(200,330,52);ctx.fill();
-  ctx.fillStyle='#5a4a7a';ctx.fillRect(0,360,W,H-360);ctx.fillStyle='rgba(255,190,120,.5)';for(let i=0;i<7;i++){const w=110-i*12;ctx.fillRect(200-w/2+Math.sin(frame*0.05+i)*5,368+i*12,w,3);}
+  if(!FORT_BG)FORT_BG=fortBGLayers();
+  ctx.drawImage(FORT_BG.sky,0,0);
+  ctx.fillStyle='rgba(255,190,120,.5)';for(let i=0;i<7;i++){const w=110-i*12;ctx.fillRect(200-w/2+Math.sin(frame*0.05+i)*5,368+i*12,w,3);}
   // far fortress silhouette with towers and crab flags
-  const fx=-((cx*0.12)%1400);for(let k=0;k<3;k++){const ox=fx+k*1400;ctx.fillStyle='#3e3050';
-    ctx.fillRect(ox+200,250,700,120);for(let i=0;i<14;i++)ctx.fillRect(ox+200+i*50,236,26,16);
-    [[240,150],[520,110],[840,160]].forEach(([tx,th])=>{ctx.fillRect(ox+tx-30,370-th-120,60,th+120);for(let i=0;i<3;i++)ctx.fillRect(ox+tx-30+i*22,370-th-136,14,16);
-      ctx.fillStyle='#2a2a2a';ctx.fillRect(ox+tx-1,370-th-170,3,36);ctx.fillStyle='#7a1f2a';ctx.beginPath();ctx.moveTo(ox+tx+2,370-th-170);ctx.lineTo(ox+tx+30,370-th-162+Math.sin(frame*0.1+tx)*3);ctx.lineTo(ox+tx+2,370-th-152);ctx.fill();ctx.fillStyle='#3e3050';});
-    ctx.fillStyle='#ffcf6b';for(let i=0;i<8;i++)ctx.fillRect(ox+250+i*80,300,10,14);}
+  const fx=-((cx*0.12)%1400);for(let k=0;k<3;k++){const ox=fx+k*1400;if(ox>W||ox+1400<0)continue;ctx.drawImage(FORT_BG.fort,ox,0);
+    ctx.fillStyle='#7a1f2a';[[240,150],[520,110],[840,160]].forEach(([tx,th])=>{ctx.beginPath();ctx.moveTo(ox+tx+2,370-th-170);ctx.lineTo(ox+tx+30,370-th-162+Math.sin(frame*0.1+tx)*3);ctx.lineTo(ox+tx+2,370-th-152);ctx.fill();});}
   // near wall
-  ctx.fillStyle='#4c3f55';const wx=-((cx*0.4)%120);for(let x=wx;x<W;x+=120){ctx.fillRect(x,330,120,140);ctx.fillRect(x+10,312,36,20);ctx.fillRect(x+70,312,36,20);}
+  ctx.drawImage(FORT_BG.wall,-((cx*0.4)%120),312);
 }
 function drawFortTile(c,r,t,x,y){
   if(L.gateCols&&L.gateCols[c]&&r<10){ctx.fillStyle='rgba(20,15,25,.55)';ctx.fillRect(x,y,T,T);ctx.strokeStyle='#4a4a52';ctx.lineWidth=5;
@@ -3107,8 +3121,8 @@ function drawShuttle(fl){
   ctx.strokeStyle='#9aa0a8';ctx.lineWidth=1;ctx.stroke();
   ctx.fillStyle='#2b2d33';ctx.beginPath();ctx.moveTo(-9,-196);ctx.quadraticCurveTo(0,-209,9,-196);ctx.quadraticCurveTo(0,-200,-9,-196);ctx.fill();         // black nose
   ctx.fillStyle='#2b2d33';[-8,0,8].forEach(u=>{rr(u-3,-186,6,7,2);ctx.fill();});                                                                                // cockpit windows
-  ctx.fillStyle='#2e9a4f';ctx.fillRect(-16,-140,32,6);txt('KERNAHAN',0,-100,8,'#2a2d33','center',false);
-  ctx.save();ctx.translate(0,-120);ctx.fillStyle='#ffd23f';circ(0,0,5);ctx.fill();ctx.fillStyle='#2a1406';txt('K',0,0.5,7,'#2a1406','center',false);ctx.restore();
+  ctx.fillStyle='#2e9a4f';ctx.fillRect(-16,-146,32,6);ctx.save();ctx.translate(0,-101);ctx.rotate(-Math.PI/2);txt('SS ANDERSON',0,0.5,9.5,'#1d2a5a','center',false);ctx.restore(); // the shuttle's name, written up the side
+  
   ctx.fillStyle='#d8dbe0';ctx.beginPath();ctx.moveTo(-3,-8);ctx.lineTo(-3,-58);ctx.lineTo(3,-58);ctx.lineTo(3,-8);ctx.fill();                                // tail fin edge-on
   ctx.fillStyle='#55585f';[-9,0,9].forEach(u=>{ctx.beginPath();ctx.moveTo(u-4,-8);ctx.lineTo(u+4,-8);ctx.lineTo(u+6,2);ctx.lineTo(u-6,2);ctx.closePath();ctx.fill();}); // engine bells
   if(fl>0){const fk=1+Math.sin(frame*0.9)*0.12;
@@ -3654,8 +3668,23 @@ function drawJungleBG(cx){
     ctx.fillStyle='#4aa85a';for(let k=20;k<len;k+=22){ell(x+(k%44?6:-6),k,6,3,k%44?0.5:-0.5);ctx.fill();}}
   ctx.fillStyle='#24583a';for(let i=0;i<14;i++){const x=rep(i*150,2100,cx*0.7);circ(x,450,50+(i%3)*12);ctx.fill();}
 }
+/* ---- tile cache (performance): the ground is painted once into 720px-wide chunks and then
+   just copied each frame, instead of redrawing every brick and blade of grass 60 times a second.
+   A chunk is repainted whenever L.tileVer changes (gates closing, walls smashed). Themes whose
+   tiles animate (the reef's swaying seaweed, the sky level's clouds) keep the live drawing. */
+const TILE_CACHE_THEMES={fort:1,port:1,wreck:1,volcano:1,space:1,beach:1,jungle:1},CHUNK_C=16;
 function drawTiles(){
-  const c0=Math.max(0,Math.floor(cam.x/T)-1),c1=Math.min(L.cols-1,Math.floor((cam.x+W)/T)+1),jg=L.theme==='jungle';
+  if(!TILE_CACHE_THEMES[L.theme]||window.__NOCACHE){drawTilesRaw();return;}
+  const tc=L._tc||(L._tc={ver:-1,ch:{}}),ver=L.tileVer||0;if(tc.ver!==ver){tc.ch={};tc.ver=ver;}
+  const k0=Math.floor(Math.max(0,cam.x)/(CHUNK_C*T)),k1=Math.floor((cam.x+W)/(CHUNK_C*T));
+  for(let k=k0;k<=k1;k++){let cvs=tc.ch[k];
+    if(!cvs){cvs=document.createElement('canvas');cvs.width=CHUNK_C*T;cvs.height=H;const save=ctx;ctx=cvs.getContext('2d');
+      ctx.translate(-k*CHUNK_C*T,0);drawTilesRaw(Math.max(0,k*CHUNK_C-1),Math.min(L.cols-1,(k+1)*CHUNK_C));ctx=save;tc.ch[k]=cvs;}
+    ctx.drawImage(cvs,k*CHUNK_C*T,0);}
+  for(const k in tc.ch)if(k<k0-1||k>k1+1)delete tc.ch[k];   // forget chunks far off-screen
+}
+function drawTilesRaw(ca,cb){
+  const c0=ca!==undefined?ca:Math.max(0,Math.floor(cam.x/T)-1),c1=cb!==undefined?cb:Math.min(L.cols-1,Math.floor((cam.x+W)/T)+1),jg=L.theme==='jungle';
   const D0=jg?['#8a5a32','#7a4c28','#6a3f20']:['#e8c27d','#d9ac63','#c99a52'],GR=jg?['#4fb23f','#3c9632','#86d86a']:['#4cae4f','#3a9440','#7fd16b'];
   for(let c=c0;c<=c1;c++)for(let r=0;r<ROWS;r++){
     const t=L.grid[r][c];if(!t)continue;const x=c*T,y=r*T;
@@ -3864,8 +3893,18 @@ function render(){
     txt(POP.text,0,0,64,`hsl(${frame*8%360},95%,62%)`,'center','#2a1406');ctx.restore();}
   if(DLG)drawDialog();
 }
+// the HUD is painted into its own canvas and only repainted when a number on it changes (performance)
+let HUD_CV=null,HUD_KEY='';
 function drawHUD(){
   if(L.superStar)txt('★ SUPER STAR',W-120,78,16,`hsl(${frame*8%360},100%,70%)`,'center');
+  const key=[G.coins,L.letters.map(l=>l.got?1:0).join(''),lives,G.kcoin?1:0,P.who,P.partner?1:0,L.num].join('|');
+  if(!HUD_CV){HUD_CV=document.createElement('canvas');HUD_CV.width=W;HUD_CV.height=H;}
+  if(key!==HUD_KEY||window.__NOCACHE){HUD_KEY=key;const save=ctx;ctx=HUD_CV.getContext('2d');ctx.clearRect(0,0,W,H);drawHUDStatic();ctx=save;}
+  ctx.drawImage(HUD_CV,0,0,W,60,0,0,W,60);ctx.drawImage(HUD_CV,0,H-58,W,58,0,H-58,W,58);   // only the top and bottom strips
+  if(P.star>0){const w=200*P.star/600;ctx.fillStyle='rgba(20,30,50,.45)';rr(W/2-104,62,208,16,8);ctx.fill();
+    const g=ctx.createLinearGradient(W/2-100,0,W/2+100,0);['#ff4d4d','#ffb21f','#ffe94d','#4dd36b','#4da6ff','#a34dff'].forEach((c,i)=>g.addColorStop(i/5,c));ctx.fillStyle=g;rr(W/2-100,65,w,10,5);ctx.fill();}
+}
+function drawHUDStatic(){
   ctx.fillStyle='rgba(20,30,50,.45)';rr(14,12,150,44,14);ctx.fill();
   ctx.fillStyle='#ffcf33';circ(40,34,13);ctx.fill();ctx.strokeStyle='#b07800';ctx.lineWidth=3;ctx.stroke();
   txt('× '+G.coins,60,35,26,'#fff');
@@ -3876,8 +3915,6 @@ function drawHUD(){
   ctx.save();ctx.translate(W-136,53);ctx.scale(0.72,0.72);drawKid('noah',0,0,1,'idle',0,1,{});ctx.restore();
   txt('× '+lives,W-100,35,26,'#fff');
   if(G.kcoin){ctx.fillStyle='#ffd700';circ(W-190,34,16);ctx.fill();ctx.strokeStyle='#a67c00';ctx.lineWidth=3;ctx.stroke();txt('K',W-190,35,16,'#a67c00','center',false);}
-  if(P.star>0){const w=200*P.star/600;ctx.fillStyle='rgba(20,30,50,.45)';rr(W/2-104,62,208,16,8);ctx.fill();
-    const g=ctx.createLinearGradient(W/2-100,0,W/2+100,0);['#ff4d4d','#ffb21f','#ffe94d','#4dd36b','#4da6ff','#a34dff'].forEach((c,i)=>g.addColorStop(i/5,c));ctx.fillStyle=g;rr(W/2-100,65,w,10,5);ctx.fill();}
   ctx.fillStyle='rgba(20,30,50,.45)';rr(14,H-54,P.partner?210:150,42,14);ctx.fill();
   txt(CH[P.who].name,28,H-33,22,'#ffd23f');if(P.partner)txt('+ '+CH[P.who==='noah'?'benny':'noah'].name,110,H-33,18,'#fff');
 }
