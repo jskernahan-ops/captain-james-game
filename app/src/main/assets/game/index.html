@@ -3926,6 +3926,7 @@ function drawDialog(){
   txt(ADULT[who]?ADULT[who].name:who==='bart'?BART_NAME:who==='skye'?'Skye':CH[who].name,x+140,y+26,18,'#ffd23f');
   wrap(shown,w-170,22).forEach((l,i)=>txt(l,x+140,y+58+i*28,22,'#fff',undefined,false));
   if(DLG.ch>=line.length&&(frame>>4)%2)txt('B ▶',x+w-46,y+h-22,18,'#ffd23f','center');
+  if(STATE!=='map'&&P&&P.state!=='win')txt('START menu',x+w-16,y+20,13,'rgba(255,255,255,.55)','right',false);   // reminder that START opens the pause menu
 }
 
 /* ================= SCREENS ================= */
@@ -4037,7 +4038,8 @@ function step(){
     return;}
   if(STATE==='gameover'){if(pressed('jump')){lives=5;STATE='play';respawnPlayer();musicStart();}return;}
   if(STATE==='clear'){clearT++;if(clearT>60&&pressed('jump')){if(L.num>=SAVE.unlocked){SAVE.unlocked=L.num+1;saveGame();}openMap(true);}return;}
-  if(pressed('pause')&&!DLG&&(P.state==='play'||P.state==='go'||P.state==='rope')){STATE='pause';PAUSE.sel=0;musicStop();return;}
+  // START pauses on foot, on ropes and in the dinghy, and also while someone is talking (e.g. the intro chat), so the kids can skip straight back to the map; not during the end-of-level celebration
+  if(pressed('pause')&&((DLG&&P.state!=='win'&&P.state!=='dead')||(!DLG&&(P.state==='play'||P.state==='go'||P.state==='rope')))){STATE='pause';PAUSE.sel=0;musicStop();return;}
   if(DLG){updateDialog();updateCamera();updateParts();return;}
   L.t++;G.time++;
   if(P.star>0){MUS.step=0.11;MUS.tr=L.music.tr+5;}else{MUS.step=L.music.step;MUS.tr=L.music.tr;}
