@@ -273,11 +273,30 @@ function ninjaHood(hx,hy,r,bandTop,bandBot,t){
   ctx.beginPath();ctx.moveTo(kx,ky);ctx.quadraticCurveTo(kx-5,ky+2+w2,kx-11,ky+4+w2);ctx.lineTo(kx-10,ky+7+w2);ctx.quadraticCurveTo(kx-4,ky+4+w2,kx,ky+2.5);ctx.closePath();ctx.fill();
   circ(kx,ky,2);ctx.fill();
 }
+// SWIM GEAR (Coral Lagoon): orange flippers on the feet and a dive mask with a yellow snorkel
+function drawFin(ex,ey,a,along,s){
+  ctx.fillStyle='#ff7a1a';ctx.strokeStyle='#b84a00';ctx.lineWidth=1;ctx.beginPath();
+  if(along){const dx=-Math.sin(a),dy=Math.cos(a),px=-dy,py=dx,L=14*s,tx=ex+dx*L,ty=ey+dy*L,fl=Math.sin(frame*0.3)*2*s;   // flippers trail off the toes while swimming
+    ctx.moveTo(ex+px*3*s,ey+py*3*s);ctx.lineTo(tx+px*7*s+dx*fl,ty+py*7*s+dy*fl);ctx.lineTo(tx-px*7*s+dx*fl,ty-py*7*s+dy*fl);ctx.lineTo(ex-px*3*s,ey-py*3*s);}
+  else{ctx.moveTo(ex-3*s,ey-2*s);ctx.lineTo(ex+15*s,ey-1*s);ctx.lineTo(ex+17*s,ey+3.5*s);ctx.lineTo(ex-3*s,ey+3.5*s);}   // flat, duck-foot style when walking
+  ctx.closePath();ctx.fill();ctx.stroke();
+}
+function drawSnorkel(hx,hy,r,s){
+  // strap round the head
+  ctx.strokeStyle='#1f6fb5';ctx.lineWidth=2.6*s;ctx.beginPath();ctx.moveTo(hx+1*s,hy-1*s);ctx.lineTo(hx-r+0.5,hy-0.5*s);ctx.stroke();
+  // the mask over both eyes
+  ctx.fillStyle='rgba(160,225,255,.45)';ctx.strokeStyle='#1f6fb5';ctx.lineWidth=2*s;rr(hx+0.5*s,hy-5.5*s,14*s,9*s,3.5*s);ctx.fill();ctx.stroke();
+  ctx.strokeStyle='rgba(255,255,255,.8)';ctx.lineWidth=1.2*s;ctx.beginPath();ctx.moveTo(hx+3*s,hy-3.5*s);ctx.lineTo(hx+6*s,hy-3.5*s);ctx.stroke();
+  // the snorkel: from the mouth, back under the ear and up behind the head
+  ctx.strokeStyle='#ffcc00';ctx.lineWidth=3.2*s;ctx.lineCap='round';ctx.beginPath();ctx.moveTo(hx+9*s,hy+7*s);ctx.quadraticCurveTo(hx+1*s,hy+11*s,hx-7*s,hy+7*s);
+  ctx.quadraticCurveTo(hx-r-2*s,hy+1*s,hx-r-1*s,hy-r-3*s);ctx.stroke();ctx.lineCap='butt';
+  ctx.fillStyle='#ff4d4d';circ(hx-r-1*s,hy-r-4*s,2.6*s);ctx.fill();
+}
 function drawNoah(pose,t,o){
   const SK='#f6cfb0',SK2='#e3a98a',HR='#e3bf74',HR2='#bf9850',SH=o.suit?'#f2f4f7':o.ninja?'#2b2c36':'#b2d896',SH2=o.suit?'#d3d9e1':o.ninja?'#1d1e26':'#7db35e',PA=o.suit?'#e3e7ed':o.ninja?'#1d1e26':'#2a2a33',BO=o.suit?'#7d8794':o.ninja?'#111':'#5a3a1e';
   const sw=pose==='run'?Math.sin(t*0.32)*0.75:0,air=pose==='jump'||pose==='fall',up=pose==='dunk'||pose==='hang';
   limb(-3,-33,up?2.9:air?2.6:-sw*0.9+0.1,15,SK,5);
-  const leg=(lx,a)=>{limb(lx,-19,a,14,PA,8);const ex=lx-Math.sin(a)*14,ey=-19+Math.cos(a)*14;ctx.fillStyle=BO;ell(ex+3,ey+1,6,3.5);ctx.fill();};
+  const leg=(lx,a)=>{limb(lx,-19,a,14,PA,8);const ex=lx-Math.sin(a)*14,ey=-19+Math.cos(a)*14;ctx.fillStyle=BO;ell(ex+3,ey+1,6,3.5);ctx.fill();if(o.gear)drawFin(ex+2,ey+1,a,!!o.spin,1);};
   leg(-3,air||up?0.55:sw);leg(4,air||up?-0.35:-sw);
   ctx.fillStyle=SH;rr(-9,-37,18,21,6);ctx.fill();
   ctx.save();rr(-9,-37,18,21,6);ctx.clip();ctx.fillStyle=SH2;for(let i=0;i<3;i++)ctx.fillRect(-9,-33+i*6,18,2.5);ctx.restore();
@@ -296,6 +315,7 @@ function drawNoah(pose,t,o){
   ctx.strokeStyle=HR2;ctx.lineWidth=1.4;ctx.beginPath();ctx.moveTo(1.5,-52.5);ctx.lineTo(5.5,-53);ctx.moveTo(8.5,-53);ctx.lineTo(12.5,-52.5);ctx.stroke();
   ctx.fillStyle='rgba(240,110,110,.4)';circ(1,-42.5,2.4);ctx.fill();
   smile(2.5,12,-42.5,air||up?7.5:5.5);
+  if(o.gear&&!o.ninja)drawSnorkel(1,-47,12.5,1);
   if(o.ninja)ninjaHood(hx,hy,12.5,-52.4,-43.8,t);
   ctx.restore();
   const fa=o.five?-0.62:up?-2.9:air?-2.5:sw*0.9-0.1;limb(4,-34,fa,6,SH,7);limb(4,-34,fa,15,SK,5);
@@ -319,7 +339,7 @@ function drawBenny(pose,t,o){
   const SK='#f9d8c2',HR='#efc386',HR2='#d6a05e',SH=o.suit?'#f2f4f7':o.ninja?'#2b2c36':'#4a7fcf',PA=o.suit?'#e3e7ed':o.ninja?'#1d1e26':'#2f5597',BO=o.suit?'#7d8794':o.ninja?'#111':'#6a4a2a';
   const sw=pose==='run'?Math.sin(t*0.4)*0.8:0,air=pose==='jump'||pose==='fall',up=pose==='hang'||pose==='dunk',kick=pose==='kick';
   limb(-3,-18,kick?1.45:up?2.9:air?2.5:-sw*0.9+0.2,9,SK,4.5);
-  const leg=(lx,a)=>{limb(lx,-10,a,8,PA,7);const ex=lx-Math.sin(a)*8,ey=-10+Math.cos(a)*8;ctx.fillStyle=BO;ell(ex+2,ey+1,4.5,2.8);ctx.fill();};
+  const leg=(lx,a)=>{limb(lx,-10,a,8,PA,7);const ex=lx-Math.sin(a)*8,ey=-10+Math.cos(a)*8;ctx.fillStyle=BO;ell(ex+2,ey+1,4.5,2.8);ctx.fill();if(o.gear)drawFin(ex+1.5,ey+1,a,!!o.spin,0.75);};
   if(kick){leg(-3,0.35);limb(3,-10,-1.72,13,PA,7);ctx.fillStyle=BO;ell(3+13*Math.sin(1.72)+2,-10+13*Math.cos(1.72),3,4.5);ctx.fill();} // roundhouse: front leg shoots straight out
   else{leg(-3,air||up?0.5:sw);leg(3,air||up?-0.35:-sw);}
   ctx.fillStyle=SH;ell(0,-14,8.5,8);ctx.fill();
@@ -339,6 +359,7 @@ function drawBenny(pose,t,o){
   ctx.fillStyle='#fff';circ(5,-29.4,0.7);ctx.fill();circ(11.2,-29.4,0.7);ctx.fill();
   ctx.fillStyle='rgba(245,120,120,.45)';circ(0.5,-24.5,3);ctx.fill();circ(12.5,-24.5,2.2);ctx.fill();
   ctx.fillStyle='#c4504a';ctx.beginPath();ctx.moveTo(4,-24);ctx.quadraticCurveTo(7.2,air||up?-17:-19.5,10.4,-24);ctx.closePath();ctx.fill();
+  if(o.gear&&!o.ninja)drawSnorkel(1,-29,11.5,0.78);
   if(o.ninja)ninjaHood(hx,hy,11.5,-33.4,-25.2,t);
   ctx.restore();
     const fa=o.five?-1.55:kick?-1.15:up?-2.9:air?-1.5:sw*0.9-0.2;limb(3,-19,fa,4,SH,5.5);limb(3,-19,fa,9,SK,4.5);
@@ -891,7 +912,10 @@ function keepSuperStar(){
   if(!L.superDunkPending&&P.state!=='dead'&&P.state!=='win'&&P.state!=='dunk')P.star=Math.max(P.star||0,300);
 }
 // floating over holes only comes from a real rainbow barrel
-function canFloat(){return P.star>0&&P.barrelStar>0;}
+// star power floats the boys over holes, except where a bouncy sail (trampoline) spans the gap: there they drop onto the sail and bounce as usual
+function canFloat(){if(!(P.star>0&&P.barrelStar>0))return false;if(!L.plats||!L.plats.some(p=>p.kind==='sail'))return true;
+  const c=Math.floor((P.x+P.w/2)/T);let a=c,b=c;while(a>0&&!colHasGround(a-1))a--;while(b<L.cols-1&&!colHasGround(b+1))b++;   // this gap's span
+  return !L.plats.some(p=>p.kind==='sail'&&p.x>=a*T-T&&p.x<=(b+1)*T+T);}
 
 function tileAt(c,r){if(c<0||c>=L.cols)return 1;if(r<0||r>=ROWS)return 0;return L.grid[r][c];}
 // top of the floor in a column: scan up from the bottom so ceilings above don't count
@@ -3789,7 +3813,7 @@ const swimTilt=vy=>Math.PI/2+clamp(vy*0.12,-0.45,0.35);
 function drawPlayerKid(who,x,y,face,pose,t,o){
   if(P.star>0&&!(P.star<120&&(frame>>2)%2)){ctx.fillStyle=`hsla(${frame*8%360},100%,65%,.35)`;circ(x,y-(who==='noah'?28:18),who==='noah'?36:26);ctx.fill();}
   if(P.ninja&&!(P.star>0))P.ninja=false; // ninja outfits last as long as Benny's star power
-  drawKid(who,x,y,face,pose,t,1,Object.assign({stat:P.star>0,ninja:!!P.ninja,suit:L&&L.theme==='space'},o||{}));
+  drawKid(who,x,y,face,pose,t,1,Object.assign({stat:P.star>0,ninja:!!P.ninja,suit:L&&L.theme==='space',gear:!!(P&&P.swimming)},o||{}));
 }
 // a wooden gangplank resting on the end of the dock and hooked over the Rover's stern rail
 function drawGangplank(dock,shipX,deckY){
