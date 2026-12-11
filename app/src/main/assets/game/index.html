@@ -134,34 +134,109 @@ const SPACE_MEL=[[76,2],[79,2],[84,4],[83,2],[81,2],[79,4],[81,2],[84,2],[88,4],
   [77,2],[81,2],[84,2],[89,2],[88,4],[86,2],[84,2],[86,2],[83,2],[79,2],[81,2],[84,8]];
 const SPACE_CH=[[48,1],[43,1],[45,0],[41,1],[41,1],[48,1],[43,1],[48,1]];
 const SPACE_SEQ=seqFrom(SPACE_MEL);
-const SONGS={
-  space:{len:()=>SPACE_SEQ.length,tick(i,d){const ev=SPACE_SEQ[i],st=MUS.step;
-    if(ev){tone(mf(ev.m+MUS.tr),st*ev.l*1.05,'sine',0.1,0,d,musicBus);tone(mf(ev.m+MUS.tr),st*ev.l,'sine',0.035,0,d+st*3,musicBus);}
-    const bar=Math.floor(i/8)%SPACE_CH.length,[r,maj]=SPACE_CH[bar],k=i%8,th=maj?4:3;
-    const arp=[r,r+7,r+12,r+12+th,r+19,r+12+th,r+12,r+7][k];tone(mf(arp+MUS.tr),st*1.6,'triangle',k===0?0.12:0.06,0,d,musicBus);
-    if(k===0)tone(mf(r-12+MUS.tr),st*7,'sine',0.14,0,d,musicBus);
-    if(k%4===2&&hash(i,3)>0.4)tone(mf(96+((i*5)%7)+MUS.tr),0.08,'sine',0.03,0,d,musicBus);  // twinkle
-    if(k===0||k===4)tone(90,0.14,'sine',0.18,-50,d,musicBus);else if(k%2===1)noise(0.03,0.012,d,9000,musicBus);}},
-  shanty:{len:()=>SONG.length,tick(i,d){const ev=SONG[i];
-    if(ev)tone(mf(ev.m+MUS.tr),MUS.step*ev.l*0.9,'square',0.045,0,d,musicBus);
-    if(i%3===0){const b=BASS[(i/3)%BASS.length];tone(mf(b-12+MUS.tr),MUS.step*2.6,'triangle',0.16,0,d,musicBus);noise(0.05,0.05,d,6000,musicBus);}
-    else noise(0.03,0.02,d,8000,musicBus);}},
-  lagoon:{len:()=>LAGOON_SEQ.length,tick(i,d){const ev=LAGOON_SEQ[i],st=MUS.step;
-    if(ev){tone(mf(ev.m+MUS.tr),st*ev.l*1.1,'sine',0.11,0,d,musicBus);tone(mf(ev.m+12+MUS.tr),st*ev.l*0.8,'sine',0.02,0,d,musicBus);
-      tone(mf(ev.m+MUS.tr),st*ev.l,'sine',0.04,0,d+st*3,musicBus);}               // soft echo, like sound under water
-    const bar=Math.floor(i/6)%LAGOON_CH.length,[r,maj]=LAGOON_CH[bar],k=i%6,third=maj?4:3;
-    const arp=[r-12,r+7-12,r,r+third,r+7,r+third][k];                            // rippling waltz arpeggio
-    tone(mf(arp+MUS.tr),st*(k===0?5.5:2.2),'triangle',k===0?0.16:0.07,0,d,musicBus);
-    if(k===0)noise(0.25,0.025,d,900,musicBus);else if(k===3)noise(0.08,0.012,d,3000,musicBus);}},
-  volcano:{len:()=>VOLC_SEQ.length,tick(i,d){const ev=VOLC_SEQ[i],st=MUS.step;
-    if(ev){tone(mf(ev.m+MUS.tr),st*ev.l*0.85,'square',0.05,0,d,musicBus);tone(mf(ev.m-12+MUS.tr),st*ev.l*0.7,'sawtooth',0.018,0,d,musicBus);}
-    const bar=Math.floor(i/8)%VOLC_BASS.length,k=i%8,r=VOLC_BASS[bar];
-    const b=[r,r,r+12,r,r+3,r,r+5,r+3][k];tone(mf(b-12+MUS.tr),st*0.8,'sawtooth',0.075,0,d,musicBus);
-    if(k===0||k===4||k===5){tone(110,0.16,'sine',0.35,-70,d,musicBus);}           // kick drum
-    if(k===2||k===6)noise(0.14,0.13,d,2600,musicBus);                              // snare
-    else noise(0.03,0.025,d,9000,musicBus);}}                                       // hi-hat
+/* ---------------- MUSIC INSTRUMENTS ----------------
+   Real-sounding instruments built from Web Audio: each note gets several slightly detuned
+   oscillators, a shaping filter, a proper attack/decay/sustain/release envelope and gentle
+   vibrato, and everything is sent through a small concert-hall reverb. Drums are synthesised
+   from tuned sine sweeps and filtered noise (kick, snare, hats, tambourine, Irish frame drum). */
+let MFX=null;
+function ensureMusicFX(){
+  if(!AC||MFX)return;
+  const rev=AC.createConvolver(),len=Math.floor(AC.sampleRate*1.5),ir=AC.createBuffer(2,len,AC.sampleRate);
+  for(let ch=0;ch<2;ch++){const d=ir.getChannelData(ch);for(let i=0;i<len;i++){const k=i/len;d[i]=(Math.random()*2-1)*Math.pow(1-k,2.6)*(i<AC.sampleRate*0.012?0.3:1);}}
+  rev.buffer=ir;const send=AC.createGain();send.gain.value=1;const wet=AC.createGain();wet.gain.value=0.32;send.connect(rev);rev.connect(wet);wet.connect(musicBus);
+  // overdrive for the volcano guitars
+  const dist=AC.createWaveShaper(),curve=new Float32Array(1024);for(let i=0;i<1024;i++){const x=i/512-1;curve[i]=Math.tanh(x*4.5)/Math.tanh(4.5);}dist.curve=curve;
+  const dIn=AC.createGain();dIn.gain.value=1;const dTone=AC.createBiquadFilter();dTone.type='lowpass';dTone.frequency.value=3200;const dOut=AC.createGain();dOut.gain.value=0.5;
+  dIn.connect(dist);dist.connect(dTone);dTone.connect(dOut);dOut.connect(musicBus);dOut.connect(send);
+  MFX={send,dist:dIn};
+}
+// one note: sp = {o:[[type,ratio,cents,gain],..], f:[type,freq,q,freqTo,time], a,d,s,r, vib:[rate,cents], wet, dist}
+function voice(sp,m,t,len,vol){
+  if(!AC||!MFX)return;const f0=mf(m),g=AC.createGain(),end=t+len+sp.r+0.05;let into=g;
+  if(sp.f){const fl=AC.createBiquadFilter();fl.type=sp.f[0];fl.Q.value=sp.f[2]||0.7;fl.frequency.setValueAtTime(sp.f[1],t);
+    if(sp.f[3])fl.frequency.exponentialRampToValueAtTime(sp.f[3],t+sp.f[4]);fl.connect(g);into=fl;}
+  let lfo=null,lg=null;if(sp.vib){lfo=AC.createOscillator();lfo.frequency.value=sp.vib[0];lg=AC.createGain();lg.gain.setValueAtTime(0,t);lg.gain.linearRampToValueAtTime(sp.vib[1],t+Math.min(0.25,len));lfo.connect(lg);lfo.start(t);lfo.stop(end);}
+  for(const [type,ratio,cents,gn] of sp.o){const o=AC.createOscillator();o.type=type;o.frequency.value=f0*ratio;o.detune.value=cents;
+    const og=AC.createGain();og.gain.value=gn;o.connect(og);og.connect(into);if(lg)lg.connect(o.detune);o.start(t);o.stop(end);}
+  const a=sp.a,pk=vol,sus=vol*sp.s;g.gain.setValueAtTime(0.0001,t);g.gain.linearRampToValueAtTime(pk,t+a);
+  g.gain.setTargetAtTime(Math.max(0.0001,sus),t+a,sp.d/3);g.gain.setTargetAtTime(0.0001,t+Math.max(len,a),sp.r/3);
+  g.connect(sp.dist?MFX.dist:musicBus);if(sp.wet&&!sp.dist){const w=AC.createGain();w.gain.value=sp.wet;g.connect(w);w.connect(MFX.send);}
+}
+const INST={
+  accordion:{o:[['sawtooth',1,-8,0.5],['sawtooth',1,7,0.5],['square',0.5,0,0.25],['sawtooth',2,3,0.12]],f:['lowpass',2300,1.2],a:0.03,d:0.15,s:0.75,r:0.12,vib:[5.6,7],wet:0.25},
+  flute:{o:[['sine',1,0,1],['triangle',2,0,0.12]],f:['lowpass',3500,0.5],a:0.07,d:0.2,s:0.85,r:0.15,vib:[5,9],wet:0.4},
+  guitar:{o:[['sawtooth',1,-4,0.6],['sawtooth',1,5,0.4],['triangle',2,0,0.2]],f:['lowpass',3200,2,380,0.35],a:0.004,d:0.5,s:0.0001,r:0.3,wet:0.3},
+  harp:{o:[['triangle',1,0,0.8],['sine',2,0,0.25],['sine',3,0,0.08]],f:['lowpass',2600,0.7,900,0.6],a:0.004,d:0.9,s:0.0001,r:0.6,wet:0.55},
+  upright:{o:[['sine',1,0,1],['triangle',1,0,0.5],['sine',2,0,0.15]],f:['lowpass',700,0.8],a:0.01,d:0.4,s:0.25,r:0.15,wet:0.1},
+  strings:{o:[['sawtooth',1,-10,0.35],['sawtooth',1,9,0.35],['sawtooth',0.5,0,0.25]],f:['lowpass',1100,0.6],a:0.35,d:0.5,s:0.85,r:0.7,vib:[4.8,6],wet:0.6},
+  vibes:{o:[['sine',1,0,1],['sine',4,0,0.18],['sine',2,1,0.12]],f:['lowpass',5000,0.5],a:0.005,d:1.1,s:0.08,r:0.8,wet:0.6},
+  bell:{o:[['sine',1,0,1],['sine',3.5,0,0.3],['sine',2,0,0.2]],a:0.003,d:0.8,s:0.05,r:0.7,wet:0.65},
+  softlead:{o:[['sine',1,0,0.8],['triangle',1,4,0.35],['sine',2,0,0.08]],f:['lowpass',2600,0.6],a:0.06,d:0.3,s:0.8,r:0.25,vib:[5.2,10],wet:0.5},
+  rockgtr:{o:[['sawtooth',1,-6,0.5],['sawtooth',1,6,0.5],['square',0.5,0,0.3]],f:['lowpass',2400,1.5],a:0.005,d:0.15,s:0.6,r:0.06,dist:true},
+  rocklead:{o:[['sawtooth',1,-7,0.5],['sawtooth',1,7,0.5],['square',2,0,0.12]],f:['lowpass',3800,2],a:0.02,d:0.2,s:0.85,r:0.15,vib:[5.8,14],dist:true},
+  synbass:{o:[['sawtooth',1,0,0.7],['sine',0.5,0,0.8]],f:['lowpass',900,4,220,0.25],a:0.005,d:0.25,s:0.5,r:0.08,wet:0.05},
+  subbass:{o:[['sine',1,0,1],['triangle',1,0,0.25]],a:0.02,d:0.6,s:0.6,r:0.3,wet:0.05}
 };
-function musicStart(){if(!AC)return;MUS.on=true;MUS.next=AC.currentTime+0.1;MUS.i=0;}
+const DRUM={
+  kick(t,v){const o=AC.createOscillator(),g=AC.createGain();o.frequency.setValueAtTime(150,t);o.frequency.exponentialRampToValueAtTime(45,t+0.16);
+    g.gain.setValueAtTime(v,t);g.gain.exponentialRampToValueAtTime(0.0005,t+0.32);o.connect(g);g.connect(musicBus);o.start(t);o.stop(t+0.35);},
+  frame(t,v){ // bodhrán: a low, woody frame drum
+    const o=AC.createOscillator(),g=AC.createGain();o.frequency.setValueAtTime(115,t);o.frequency.exponentialRampToValueAtTime(70,t+0.12);g.gain.setValueAtTime(v,t);g.gain.exponentialRampToValueAtTime(0.0005,t+0.22);
+    o.connect(g);g.connect(musicBus);const w=AC.createGain();w.gain.value=0.3;g.connect(w);w.connect(MFX.send);o.start(t);o.stop(t+0.25);DRUM.nz(t,v*0.35,0.05,'bandpass',900,1);},
+  snare(t,v){DRUM.nz(t,v,0.16,'highpass',1400,0.7);const o=AC.createOscillator(),g=AC.createGain();o.frequency.setValueAtTime(200,t);o.frequency.exponentialRampToValueAtTime(150,t+0.08);
+    g.gain.setValueAtTime(v*0.6,t);g.gain.exponentialRampToValueAtTime(0.0005,t+0.1);o.connect(g);g.connect(musicBus);o.start(t);o.stop(t+0.12);},
+  hat(t,v,open){DRUM.nz(t,v,open?0.22:0.045,'highpass',7500,0.8);},
+  tamb(t,v){DRUM.nz(t,v,0.12,'bandpass',8500,2);DRUM.nz(t+0.03,v*0.6,0.09,'bandpass',9500,2);},
+  shaker(t,v){DRUM.nz(t,v,0.07,'bandpass',6000,1.2);},
+  crash(t,v){DRUM.nz(t,v,1.2,'highpass',5000,0.5);},
+  nz(t,v,dur,type,freq,q){const s=AC.createBufferSource();s.buffer=noiseBuf;const f=AC.createBiquadFilter();f.type=type;f.frequency.value=freq;f.Q.value=q;const g=AC.createGain();
+    g.gain.setValueAtTime(v,t);g.gain.exponentialRampToValueAtTime(0.0005,t+dur);s.connect(f);f.connect(g);g.connect(musicBus);const w=AC.createGain();w.gain.value=0.15;g.connect(w);w.connect(MFX.send);
+    s.start(t,Math.random()*0.5);s.stop(t+dur+0.02);}
+};
+// chord tones (major/minor triad) voiced around a middle pitch
+const triad=(root,maj,around)=>{let r=root;while(r<around-6)r+=12;while(r>around+5)r-=12;return [r,r+(maj?4:3),r+7];};
+const SHANTY_MAJ={2:0,7:0,0:1,5:1,9:1,10:1,4:0,1:1};   // D minor key: Dm, Gm, C, F, A, Bb
+const SONGS={
+  /* the sea shanty: accordion melody, a flute joining on every second time round, strummed
+     guitar chords, an upright bass, an Irish bodhrán and a tambourine on the off-beat (6/8 jig) */
+  shanty:{len:()=>SONG.length,tick(i,d){const t=AC.currentTime+d,st=MUS.step,tr=MUS.tr,ev=SONG[i],loop=Math.floor(MUS.i/SONG.length);
+    if(ev){voice(INST.accordion,ev.m+tr,t,st*ev.l*0.92,0.075);if(loop%2===1)voice(INST.flute,ev.m+12+tr,t,st*ev.l*0.9,0.04);}
+    const k=i%6;
+    if(i%3===0){const b=BASS[(i/3)%BASS.length],maj=(SHANTY_MAJ[b%12]!==undefined?SHANTY_MAJ[b%12]:0);
+      voice(INST.upright,b-12+tr,t,st*2.4,0.3);
+      triad(b,maj,58).concat(k===0?[triad(b,maj,58)[0]+12]:[]).forEach((n,j)=>voice(INST.guitar,n+tr,t+j*0.014,st*2.6,k===0?0.05:0.035));
+      DRUM.frame(t,k===0?0.5:0.32);}
+    else if(i%3===2)DRUM.frame(t,0.12);
+    if(k===3)DRUM.tamb(t,0.12);else DRUM.shaker(t,0.03);}},
+  /* Coral Lagoon: a dreamy underwater waltz. Vibraphone melody with a soft flute shadow,
+     rippling harp arpeggios, slow strings, a gentle bass and the faintest shaker, all bathed in reverb */
+  lagoon:{len:()=>LAGOON_SEQ.length,tick(i,d){const t=AC.currentTime+d,ev=LAGOON_SEQ[i],st=MUS.step,tr=MUS.tr;
+    if(ev){voice(INST.vibes,ev.m+tr,t,st*ev.l*1.1,0.12);voice(INST.flute,ev.m+tr,t+0.02,st*ev.l*0.95,0.035);}
+    const bar=Math.floor(i/6)%LAGOON_CH.length,[r,maj]=LAGOON_CH[bar],k=i%6,third=maj?4:3;
+    voice(INST.harp,[r,r+7,r+12,r+12+third,r+19,r+12+third][k]+tr,t,st*2.5,0.07);
+    if(k===0){voice(INST.upright,r-12+tr,t,st*5.5,0.26);triad(r,maj,62).forEach(n=>voice(INST.strings,n+tr,t,st*5.6,0.035));}
+    if(k===2||k===4)DRUM.shaker(t,0.018);}},
+  /* Mount Kaboom: a rock band. Overdriven power-chord guitars chugging eighth notes, a growling
+     synth bass, a singing lead guitar on the melody, and a full drum kit with a crash at the top */
+  volcano:{len:()=>VOLC_SEQ.length,tick(i,d){const t=AC.currentTime+d,ev=VOLC_SEQ[i],st=MUS.step,tr=MUS.tr;
+    if(ev)voice(INST.rocklead,ev.m+tr,t,st*ev.l*0.9,0.06);
+    const bar=Math.floor(i/8)%VOLC_BASS.length,k=i%8,r=VOLC_BASS[bar],acc=k===0||k===3||k===6;
+    [r,r+7,r+12].forEach(n=>voice(INST.rockgtr,n+12+tr,t,st*(acc?0.9:0.45),acc?0.07:0.045));
+    voice(INST.synbass,[r,r,r+12,r,r+3,r,r+5,r+3][k]-12+tr,t,st*0.8,0.16);
+    if(k===0||k===3||k===5)DRUM.kick(t,0.7);if(k===2||k===6)DRUM.snare(t,0.35);DRUM.hat(t,k%2?0.05:0.08,k===7);
+    if(i===0)DRUM.crash(t,0.2);}},
+  /* Rocket to the Moon: warm string pads, a twinkling bell arpeggio, a soft singing lead with echo,
+     a deep sub bass and a light, floaty beat */
+  space:{len:()=>SPACE_SEQ.length,tick(i,d){const t=AC.currentTime+d,ev=SPACE_SEQ[i],st=MUS.step,tr=MUS.tr;
+    if(ev){voice(INST.softlead,ev.m+tr,t,st*ev.l*1.02,0.09);voice(INST.softlead,ev.m+tr,t+st*3,st*ev.l*0.9,0.025);}
+    const bar=Math.floor(i/8)%SPACE_CH.length,[r,maj]=SPACE_CH[bar],k=i%8,th=maj?4:3;
+    voice(INST.bell,[r,r+7,r+12,r+12+th,r+19,r+12+th,r+12,r+7][k]+12+tr,t,st*2,0.045);
+    if(k===0){voice(INST.subbass,r-12+tr,t,st*7.5,0.28);triad(r,maj,64).forEach(n=>voice(INST.strings,n+tr,t,st*7.8,0.035));}
+    if(k%4===2&&hash(i,3)>0.4)voice(INST.bell,96+((i*5)%7)+tr,t,0.3,0.02);
+    if(k===0||k===4)DRUM.kick(t,0.35);if(k===2||k===6)DRUM.snare(t,0.08);if(k%2===1)DRUM.hat(t,0.03);}}
+};
+function musicStart(){if(!AC)return;ensureMusicFX();MUS.on=true;MUS.next=AC.currentTime+0.1;MUS.i=0;}
 function musicStop(){MUS.on=false;}
 function musicTick(){
   if(!AC||!MUS.on)return;const sg=SONGS[MUS.song]||SONGS.shanty;
