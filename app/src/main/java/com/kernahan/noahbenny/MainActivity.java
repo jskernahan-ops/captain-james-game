@@ -8,6 +8,8 @@ import android.content.pm.PackageInstaller;
 import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
+import android.os.Handler;
+import android.os.Looper;
 import android.provider.Settings;
 import android.view.InputDevice;
 import android.view.KeyEvent;
@@ -46,6 +48,13 @@ public class MainActivity extends Activity {
     private String repo = null;      // e.g. "yourname/captain-james-game"
     private int bundledGame = 0;     // game build number inside this .apk
     private int loadedGame = 0;      // game build number currently playing
+    private volatile long lastCheck = 0;   // when we last asked GitHub for a newer game
+    private final Handler ui = new Handler(Looper.getMainLooper());
+    // every 20 s: if a newer game has been downloaded but isn't playing yet, switch to it as soon as the kids are on the title screen
+    private final Runnable watcher = new Runnable() { public void run() {
+        if (cachedGameNumber() > loadedGame) applyNewGameIfOnTitle();
+        ui.postDelayed(this, 20000);
+    } };
 
     @Override protected void onCreate(Bundle b) {
         super.onCreate(b);
@@ -63,7 +72,17 @@ public class MainActivity extends Activity {
         hideBars();
         readUpdateConfig();
         loadGame();
+        startUpdateCheck();
+    }
+
+    /** Ask GitHub for a newer game in the background (at most once a minute). */
+    private void startUpdateCheck() {
+        if (System.currentTimeMillis() - lastCheck < 60000) return;
+        lastCheck = System.currentTimeMillis();
         new Thread(new Runnable() { public void run() { checkForUpdates(); } }).start();
+    }
+    private int cachedGameNumber() {
+        try { return Integer.parseInt(new String(readAll(new FileInputStream(cachedVersion())), "UTF-8").trim()); } catch (Exception e) { return 0; }
     }
 
     // ---------------- game content ----------------
@@ -277,6 +296,7 @@ public class MainActivity extends Activity {
         web.evaluateJavascript("window.nativeInput&&nativeInput('" + n + "'," + (down ? 1 : 0) + ")", null);
     }
 
-    @Override protected void onPause() { super.onPause(); web.onPause(); send("pause", true); send("pause", false); }
-    @Override protected void onResume() { super.onResume(); web.onResume(); hideBars(); }
+    @Override protected void onPause() { super.onPause(); web.onPause(); send("pause", true); send("pause", false); ui.removeCallbacks(watcher); }
+    // Fire TV keeps the app alive in the background, so coming back to it also checks for a new game
+    @Override protected void onResume() { super.onResume(); web.onResume(); hideBars(); startUpdateCheck(); ui.removeCallbacks(watcher); ui.postDelayed(watcher, 5000); }
 }
