@@ -296,7 +296,9 @@ public class MainActivity extends Activity {
         web.evaluateJavascript("window.nativeInput&&nativeInput('" + n + "'," + (down ? 1 : 0) + ")", null);
     }
 
-    @Override protected void onPause() { super.onPause(); web.onPause(); send("pause", true); send("pause", false); ui.removeCallbacks(watcher); }
+    @Override protected void onPause() { web.evaluateJavascript("window.appHidden&&appHidden()", null); super.onPause(); web.onPause(); ui.removeCallbacks(watcher); }
+    @Override protected void onStop() { super.onStop(); web.evaluateJavascript("window.appHidden&&appHidden()", null); web.pauseTimers(); }
+    @Override protected void onStart() { super.onStart(); web.resumeTimers(); }
     // Fire TV keeps the app alive in the background, so coming back to it also checks for a new game
-    @Override protected void onResume() { super.onResume(); web.onResume(); hideBars(); startUpdateCheck(); ui.removeCallbacks(watcher); ui.postDelayed(watcher, 5000); }
+    @Override protected void onResume() { super.onResume(); web.onResume(); web.evaluateJavascript("window.appShown&&appShown()", null); hideBars(); startUpdateCheck(); ui.removeCallbacks(watcher); ui.postDelayed(watcher, 5000); }
 }
