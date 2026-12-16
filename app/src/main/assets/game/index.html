@@ -1084,7 +1084,7 @@ function startLevel(n){
   resetEnemies();lives=Math.max(lives,5);
   G={coins:0,total:L.coins.length,kcoin:false,time:0,deaths:0};
   for(const bb of L.buddy){const gt=groundTop(Math.floor(bb.x/T));if(gt<ROWS*T)bb.y=gt;}
-  respawn={x:L.start.x,y:L.start.y};resetPlayer(respawn.x,respawn.y);if(L.mode==='boat')initBoat(L.start.x);if(L.onSpawn)L.onSpawn();
+  respawn={x:L.start.x,y:L.start.y};resetPlayer(respawn.x,respawn.y);if(L.mode==='boat')initBoat(L.start.x);if(L.onSpawn)L.onSpawn();applyLead(SAVE&&SAVE.lead);
   cam.x=0;parts=[];fx=[];POP=null;STATE='play';
   startDialog(L.intro,L.introDone||null);
   MUS.song=L.music.song||'shanty';MUS.tr=L.music.tr;MUS.step=L.music.step;musicStart();
@@ -1118,12 +1118,15 @@ function hurt(){
   }else die('bounce');
 }
 function die(mode){
-  if(P.state==='dead')return;P.state='dead';P.deadMode=mode;P.deadT=0;P.roll=0;P.star=0;G.deaths++;
+  if(P.state==='dead')return;P.state='dead';L.deathLead=P.who;P.deadMode=mode;P.deadT=0;P.roll=0;P.star=0;G.deaths++;
   if(mode==='bounce'){P.vy=-11;SFX.lose();}
   else{if(L.theme==='beach'||P.x>L.seaCol*T){SFX.splash();burst(P.x+P.w/2,ROWS*T-30,20,'#cfefff',4,0.25);}setTimeout(()=>SFX.lose(),250);}
 }
 function afterDeath(){lives--;if(lives<=0){STATE='gameover';musicStop();return;}respawnPlayer();}
-function respawnPlayer(){resetEnemies();resetPlayer(respawn.x,respawn.y);if(L.mode==='boat')initBoat(respawn.x);if(L.onSpawn)L.onSpawn();for(const b of L.barrels){b.cool=0;b.t=0;}MUS.tr=L.music.tr;MUS.step=L.music.step;}
+/* whoever was leading carries on: at the start of a level it's the boy who finished the last one,
+   and after losing a life it's the boy who was leading when it happened */
+function applyLead(w){if(w!=='benny'||!P)return;if(L&&L.mode==='boat')P.who='benny';else setWho('benny');}
+function respawnPlayer(){resetEnemies();resetPlayer(respawn.x,respawn.y);if(L.mode==='boat')initBoat(respawn.x);if(L.onSpawn)L.onSpawn();applyLead(L.deathLead);for(const b of L.barrels){b.cool=0;b.t=0;}MUS.tr=L.music.tr;MUS.step=L.music.step;}
 function enterBarrel(b){P.state='barrel';P.barrel=b;b.t=0;P.roll=0;P.vx=0;P.vy=0;SFX.thunk();}
 function fireBarrel(b){
   P.state='blast';P.bvx=Math.cos(b.ang)*11;P.bvy=Math.sin(b.ang)*11;P.bdist=0;P.brange=b.range;P.from=b;b.cool=60;b.t=0;P.barrel=null;
@@ -1263,7 +1266,7 @@ function updatePlayer(){
   for(const s of L.stars)if(!s.used&&Math.abs(P.x+P.w/2-s.x)<30&&P.y+P.h>s.y-50&&P.y<s.y){startDunk(s);return;}
   for(const b of L.barrels){if(b.cool>0)continue;if(Math.hypot(P.x+P.w/2-b.x,P.y+P.h/2-b.y)<32){enterBarrel(b);return;}}
   for(const cp of L.checkpoints)if(!cp.on&&P.x+P.w/2>cp.x){cp.on=true;respawn={x:cp.x,y:groundTop(Math.floor(cp.x/T))};SFX.check();burst(cp.x,330,16,'#ffd23f',3,0.1);}
-  if(P.x+P.w/2>L.goal.x&&P.onGround){P.state='win';P.roll=0;P.star=0;P.inv=0;SFX.fanfare();musicStop();L.chestOpen=true;
+  if(P.x+P.w/2>L.goal.x&&P.onGround){P.state='win';SAVE.lead=P.who;saveGame();P.roll=0;P.star=0;P.inv=0;SFX.fanfare();musicStop();L.chestOpen=true;
     burst(L.goal.chestX,410,30,'#ffd23f',5,0.2,4);startDialog(endLines(L.num,G),()=>{STATE='clear';clearT=0;});}
 }
 function collectStuff(){
@@ -1517,7 +1520,7 @@ function updateBoat(){
   }
   for(const st of L.stars)if(!st.used&&Math.abs(st.x-(P.bx+70))<30&&P.by>st.y-60){boatStartDunk(st);return;}
   for(const cp of L.checkpoints)if(!cp.on&&cx>cp.x){cp.on=true;respawn={x:cp.x-20,y:300};SFX.check();burst(cp.x,250,16,'#ffd23f',3,0.1);}
-  if(P.bx>=L.goal.x&&P.onW){P.bx=L.goal.x;P.state='win';P.star=0;P.inv=0;SFX.fanfare();musicStop();boatBox();
+  if(P.bx>=L.goal.x&&P.onW){P.bx=L.goal.x;P.state='win';SAVE.lead=P.who;saveGame();P.star=0;P.inv=0;SFX.fanfare();musicStop();boatBox();
     P.hoist={t:0,x0:P.bx,y0:P.by};}
 }
 
