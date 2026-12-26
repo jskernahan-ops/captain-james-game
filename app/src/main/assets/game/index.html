@@ -1259,7 +1259,8 @@ gap(2.5,40);flat(4);put('cp',-3.5);put('letter',-0.8,{ch:'O',up:135});
 hill(4,90);coinsHere(4,-3.5);hill(4,-60);
 flat(3);put('cbarrel',-1.5);put('kcoin',-1.5);
 hill(4,60);flat(3);put('letter',-1.5,{ch:'Y',up:125});
-gap(2,0);flat(4);put('cbarrel',-2);
+ramp(4,-80,-11);
+gap(2,80);flat(8);put('cbarrel',-1.5);
 hill(4,-50);coinsHere(4,-3.5);hill(4,50);flat(3);
 ramp(5,-130,-10);
 gap(3,60);hill(5,90);coinsHere(5,-4.5);flat(2);put('rock',-1);
@@ -1348,7 +1349,8 @@ if(P.lt>=Math.PI*2){P.state='go';P.looped=true;P.onW=true;P.tr=L.tracks.find(t=>
 boatBox();return;}
 if(P.onW){const fast=P.tr&&P.tr.fast,tgt=Math.min(fast?11:6.5,BOAT.speed+(fast?5.5:2.5)*Math.max(0,P.slope))+(P.star>0?0.8:0);
 P.spd+=(tgt-P.spd)*(tgt>P.spd?0.08:0.03);if(P.spd<BOAT.speed)P.spd=BOAT.speed;}
-P.bx+=P.spd;const cx=P.bx+48;
+const cx0=P.bx+48;P.bx+=P.spd;const cx=P.bx+48;
+if(!P.onW)for(const t of L.tracks){if(!t.kick)continue;const e=t.pts[t.pts.length-1];if(cx0<=e[0]&&cx>e[0]&&P.by<=e[1]+20&&P.by>e[1]-150){P.vy=Math.min(P.vy,t.kick);P.noCut=true;SFX.bounce();burst(P.bx+20,P.by,12,'#e6f7ff',3,0.15);}}
 if(pressed('jump'))P.jbuf=8;else if(P.jbuf>0)P.jbuf--;
 if(P.onW)P.coy=9;else if(P.coy>0)P.coy--;
 if(pressed('swap')&&P.partner){P.who=P.who==='noah'?'benny':'noah';SFX.swap();}
@@ -1364,7 +1366,7 @@ if(nxt){P.tr=nxt;const a=trackAt(nxt,cx);P.by=a.y;P.slope=a.s;}
 else if(tr.kick){leaveTrack(tr.kick);P.noCut=true;SFX.bounce();burst(P.bx+20,P.by,12,'#e6f7ff',3,0.15);}
 else leaveTrack(Math.max(0,s*P.spd));}
 }
-if(P.jbuf>0&&P.coy>0){const base=P.onW?Math.min(0,P.slope*P.spd):0;leaveTrack(base-12);P.jbuf=0;P.coy=0;P.noCut=false;SFX.jump();}
+if(P.jbuf>0&&P.coy>0){const kk=!P.onW&&P.noCut,base=P.onW?Math.min(0,P.slope*P.spd):0;leaveTrack(base-12);P.jbuf=0;P.coy=0;P.noCut=kk;SFX.jump();}
 if(!P.onW){
 if(!IN.jump&&!P.noCut&&P.vy<-4)P.vy=-4;
 P.vy=Math.min(P.vy+GRAV,MAXFALL);P.by+=P.vy;P.floating=false;
