@@ -257,15 +257,13 @@ public class MainActivity extends Activity {
             case KeyEvent.KEYCODE_DPAD_RIGHT: return "right";
             case KeyEvent.KEYCODE_DPAD_UP: return "up";
             case KeyEvent.KEYCODE_DPAD_DOWN: return "down";
-            // SNES / Donkey Kong Country layout for the 8BitDo SN30 Pro (Android mode reports buttons by position):
-            // bottom button (labelled B) = jump, left (Y) = roll, top (X) = sword on sword islands (rolls elsewhere), right (A) = swap
-            // "roll2" tells the game that this app sends X and Y separately (older apps sent "roll" for both)
-            case KeyEvent.KEYCODE_BUTTON_A: case KeyEvent.KEYCODE_DPAD_CENTER:
+            // The 8BitDo SN30 Pro reports its buttons by the letter printed on them. B (bottom) = jump, A (right) = swap,
+            // Y (left) and X (top) = sword on sword islands, roll elsewhere, R = roll. See letterFor() for A, B, X and Y.
+            case KeyEvent.KEYCODE_BUTTON_B: case KeyEvent.KEYCODE_DPAD_CENTER:
             case KeyEvent.KEYCODE_ENTER: return "jump";
-            case KeyEvent.KEYCODE_BUTTON_Y: return "sword";
-            case KeyEvent.KEYCODE_BUTTON_X:
+            case KeyEvent.KEYCODE_BUTTON_X: case KeyEvent.KEYCODE_BUTTON_Y: return "sword";
             case KeyEvent.KEYCODE_BUTTON_R1: case KeyEvent.KEYCODE_BUTTON_R2: return "roll2";
-            case KeyEvent.KEYCODE_BUTTON_B: case KeyEvent.KEYCODE_BUTTON_L1:
+            case KeyEvent.KEYCODE_BUTTON_A: case KeyEvent.KEYCODE_BUTTON_L1:
             case KeyEvent.KEYCODE_BUTTON_L2: case KeyEvent.KEYCODE_MENU: return "swap";
             case KeyEvent.KEYCODE_BUTTON_START: case KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE:
             case KeyEvent.KEYCODE_BUTTON_SELECT: case KeyEvent.KEYCODE_BACK: return "pause";
@@ -273,11 +271,22 @@ public class MainActivity extends Activity {
         }
     }
 
+    /** The four letter buttons go to the game as letters, so the game can decide what they do without a new app. */
+    private static String letterFor(int code) {
+        switch (code) {
+            case KeyEvent.KEYCODE_BUTTON_A: return "A";
+            case KeyEvent.KEYCODE_BUTTON_B: return "B";
+            case KeyEvent.KEYCODE_BUTTON_X: return "X";
+            case KeyEvent.KEYCODE_BUTTON_Y: return "Y";
+            default: return null;
+        }
+    }
+
     @Override public boolean dispatchKeyEvent(KeyEvent e) {
         String n = nameFor(e.getKeyCode());
         if (n == null) return super.dispatchKeyEvent(e);
-        if (e.getAction() == KeyEvent.ACTION_DOWN && e.getRepeatCount() == 0) send(n, true);
-        else if (e.getAction() == KeyEvent.ACTION_UP) send(n, false);
+        if (e.getAction() == KeyEvent.ACTION_DOWN && e.getRepeatCount() == 0) send(n, letterFor(e.getKeyCode()), true);
+        else if (e.getAction() == KeyEvent.ACTION_UP) send(n, letterFor(e.getKeyCode()), false);
         return true;   // consumed (Back opens the pause menu; use the Home button to exit)
     }
 
@@ -294,8 +303,9 @@ public class MainActivity extends Activity {
         return super.dispatchGenericMotionEvent(e);
     }
 
-    private void send(String n, boolean down) {
-        web.evaluateJavascript("window.nativeInput&&nativeInput('" + n + "'," + (down ? 1 : 0) + ")", null);
+    private void send(String n, String letter, boolean down) {
+        String old = "window.nativeInput&&nativeInput('" + n + "'," + (down ? 1 : 0) + ")";
+        web.evaluateJavascript(letter == null ? old : "window.nativeKey?nativeKey('" + letter + "'," + (down ? 1 : 0) + "):(" + old + ")", null);
     }
 
     @Override protected void onPause() { web.evaluateJavascript("window.appHidden&&appHidden()", null); super.onPause(); web.onPause(); ui.removeCallbacks(watcher); }
