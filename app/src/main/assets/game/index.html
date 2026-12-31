@@ -4330,9 +4330,11 @@ if(t>=395&&t<575){const n=3-Math.floor((t-395)/60);txt(n>0?String(n):'',W/2,150,
 const cap=t<110?['cayla',"Ye found me secret star map! Time for a SPACE adventure!"]:t<190?['cayla','First, suit up, me space pirates!']:t<380?['james',"Ride the tower up to the shuttle and climb aboard!"]:t<575?['james','Countdown! Hold on tight, lads!']:t<880?['james','Woo-hoo! Up, up, up into SPACE!']:null;
 if(cap){ctx.fillStyle='rgba(24,16,8,.82)';rr(20,H-104,W-40,88,16);ctx.fill();drawPortrait(cap[0],30,H-96,72,true);txt(cap[1],118,H-60,22,'#fff');}
 if(t<150)txt('SECRET LEVEL UNLOCKED!',W/2,60,40,`hsl(${frame*6%360},100%,70%)`,'center');if(t>40&&(frame>>4)%2)txt('B skip',W-20,24,16,'#fff','right');};
+function r3TitleCrew(x,y,s){r3Load('gd');const q=R3.st.gd;if(!q||!q.ok)return;const t=frame%420,f=t<250?'wave'+(Math.floor(frame/5)%8):t<256||t>=414?'raise1':t<262||t>=408?'raise0':(frame%240)<7?'blink0':'idle'+(Math.floor(frame/10)%8);
+ctx.save();ctx.translate(x,y+DECK*s+Math.sin(frame*0.03)*1.6*s);ctx.rotate(Math.sin(frame*0.021)*0.006);pic('granddad_'+f,268*s,(5-DECK)*s,0.42);ctx.restore();}
 drawTitle=function(){
 if(!r3())return _2.drawTitle();
-drawBeachBG(frame*1.2,()=>{roverUp=1;drawRover(478+Math.sin(frame*0.01)*12,372,0.37,frame,!roverHasDinghy());roverUp=0;});
+drawBeachBG(frame*1.2,()=>{const rx=478+Math.sin(frame*0.01)*12;roverUp=1;drawRover(rx,372,0.37,frame,!roverHasDinghy());roverUp=0;r3TitleCrew(rx,372,0.37);});
 const off=mod(frame*1.2*1.4,720);for(let x=-off;x<W;x+=720)slice('gsand',0,0,720.5,H,x,452+EDGE-R3M.gsand[6]);
 ctx.fillStyle='rgba(110,66,20,.15)';for(const k of [1,0.8,0.6]){ell(330,452,33*k,5*k);ctx.fill();ell(262,452,25*k,4*k);ctx.fill();ell(748,452,34*k,5*k);ctx.fill();}
 drawAdult('james',748,452,-1,frame,(frame>>6)%2,1.4);
